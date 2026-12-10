@@ -6,21 +6,37 @@
     nix-darwin.url = "github:nix-darwin/nix-darwin/master";
     nix-darwin.inputs.nixpkgs.follows = "nixpkgs";
     nix-homebrew.url = "github:zhaofengli/nix-homebrew";
+    nix-index-database = {
+      url = "github:nix-community/nix-index-database";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = inputs@{ self, nix-darwin, nixpkgs, nix-homebrew }:
-  let
-    configuration = { pkgs, ... }: {
-	
-      nixpkgs.config.allowUnfree = true;
+  outputs =
+    {
+      self,
+      nix-darwin,
+      nix-homebrew,
+      nix-index-database,
+      ...
+    }:
+    let
+      configuration = { pkgs, ... }: {
 
-      # List packages installed in system profile. To search by name, run:
-      # $ nix-env -qaP | grep wget
-      environment.systemPackages = with pkgs;
-        [
-          fd 
-          fzf 
-          lazygit 
+        nixpkgs.config.allowUnfree = true;
+
+        # List packages installed in system profile. To search by name, run:
+        # $ nix-env -qaP | grep wget
+        environment.systemPackages = with pkgs; [
+          nh
+          nixfmt
+          statix
+          yazi
+          lsd
+          fd
+          fzf
+          zoxide
+          lazygit
           ripgrep
           bat
           pnpm
@@ -29,138 +45,150 @@
           neovim
           vscode
           gh
-          caddy
           whatsapp-for-mac
           google-chrome
           btop
           nodejs_22
-	        python313
-	        blesh
+          python313
+          cargo
+          tree
+          stow
           fastfetch
           weechat
           nerd-fonts.jetbrains-mono
         ];
 
-      homebrew = 
-		  {
-		  enable = true;
-		  casks = 
-			  [
-			    "unity-hub"
-          "steam"
-          "krita"
-      	  "qt-creator"
-          "beamer"
-          "firefox"
-          "font-rajdhani"
-          "font-share-tech-mono"
-          "rectangle"
-			  ];
-		  brews = 
-		    [
-		      "qt"
-		      "mas"
-		      "cmake"
-          "ninja"
-          "zsh-autosuggestions"
-		    ];
-		
-		  # For Mac App Store applications use mas
-		  # Get app ID from page or $ mas search <Name>
-		  masApps = 
-		    { 
-		      # Xcode = 497799835;
-		    };
-		  
-		  onActivation.cleanup = "zap";
-		  onActivation.autoUpdate = true;
-		  onActivation.upgrade = true;
-		  };
+        homebrew = {
+          enable = true;
+          casks = [
+            "unity-hub"
+            "steam"
+            "krita"
+            "qt-creator"
+            "beamer"
+            "firefox"
+            "font-rajdhani"
+            "font-share-tech-mono"
+            "rectangle"
+            "microsoft-word"
+            "microsoft-powerpoint"
+          ];
+          brews = [
+            "qt"
+            "mas"
+            "cmake"
+            "ninja"
+            "zsh-autosuggestions"
+          ];
 
-      # Necessary for using flakes on this system.
-      nix.settings.experimental-features = "nix-command flakes";
+          # For Mac App Store applications use mas
+          # Get app ID from page or $ mas search <Name>
+          masApps = {
+            # Xcode = 497799835;
+          };
 
-      # Enable alternative shell support in nix-darwin.
-      # programs.fish.enable = true;
+          onActivation = {
+            cleanup = "zap";
+            autoUpdate = true;
+            upgrade = true;
+          };
+        };
 
-      # Set Git commit hash for darwin-version.
-      system.configurationRevision = self.rev or self.dirtyRev or null;
+        nix.channel.enable = false;
 
-      # Used for backwards compatibility, please read the changelog before changing.
-      # $ darwin-rebuild changelog
-      system.stateVersion = 6;
+        # Necessary for using flakes on this system.
+        nix.settings.experimental-features = "nix-command flakes";
 
-      # The platform the configuration will be used on.
-      nixpkgs.hostPlatform = "aarch64-darwin";
+        # Enable alternative shell support in nix-darwin.
+        # programs.fish.enable = true;
 
-      # touchID for sudo
-      security.pam.services.sudo_local.touchIdAuth = true;
-      
-      # system default settings (use mynixos.com for hierarchical options)
-      system.defaults =
-	    {
-	      dock.autohide = true;
-	      dock.persistent-apps = 
-	      [
-	        "/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app"
-	        "${pkgs.vscode}/Applications/Visual Studio Code.app"
-	        "${pkgs.ghostty-bin}/Applications/Ghostty.app"
-	        "/System/Applications/Messages.app"
-	        "/System/Applications/Mail.app"
-	        # "${pkgs.discord}/Applications/Discord.app"
-	        "/System/Applications/iPhone Mirroring.app"
-	        "/System/Applications/Calendar.app"
-	        "/System/Applications/System Settings.app"
-	      ];
-	      finder.FXPreferredViewStyle = "clmv";
-	      loginwindow.GuestEnabled = false;
-	      NSGlobalDomain.AppleInterfaceStyle = "Dark";
-	      NSGlobalDomain.KeyRepeat = 2;
-	      screencapture.location = "~/Pictures/screenshots";
-	      trackpad.Clicking = true;
-	      trackpad.TrackpadThreeFingerDrag = true;
-	      trackpad.TrackpadRightClick = true;
-	    };
+        # The platform the configuration will be used on.
+        nixpkgs.hostPlatform = "aarch64-darwin";
 
-      programs.bash = 
-      {
-        enable = true;
-        interactiveShellInit = ''
-          source -- "$(blesh-share)/ble.sh" --attach=none
-          [[ ! ''${BLE_VERSION-} ]] || ble-attach
-        '';
+        # touchID for sudo
+        security.pam.services.sudo_local.touchIdAuth = true;
+
+        # system default settings (use mynixos.com for hierarchical options)
+        system = {
+          # Set Git commit hash for darwin-version.
+          configurationRevision = self.rev or self.dirtyRev or null;
+
+          # Used for backwards compatibility, please read the changelog before changing.
+          # $ darwin-rebuild changelog
+          stateVersion = 6;
+          defaults = {
+            dock.autohide = true;
+            dock.persistent-apps = [
+              "/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app"
+              "${pkgs.vscode}/Applications/Visual Studio Code.app"
+              "${pkgs.ghostty-bin}/Applications/Ghostty.app"
+              "/System/Applications/Messages.app"
+              "/System/Applications/Mail.app"
+              # "${pkgs.discord}/Applications/Discord.app"
+              "/System/Applications/iPhone Mirroring.app"
+              "/System/Applications/Calendar.app"
+              "/System/Applications/System Settings.app"
+            ];
+            finder.FXPreferredViewStyle = "clmv";
+            loginwindow.GuestEnabled = false;
+            NSGlobalDomain.AppleInterfaceStyle = "Dark";
+            NSGlobalDomain.KeyRepeat = 2;
+            screencapture.location = "~/Pictures/screenshots";
+            trackpad = {
+              Clicking = true;
+              TrackpadThreeFingerDrag = true;
+              TrackpadRightClick = true;
+            };
+          };
+        };
+
+        programs = {
+          bash = {
+            enable = true;
+            interactiveShellInit = ''
+              source -- "$(blesh-share)/ble.sh" --attach=none
+              [[ ! ''${BLE_VERSION-} ]] || ble-attach
+            '';
+          };
+
+          zsh = {
+            enable = true;
+
+            enableAutosuggestions = true;
+            enableSyntaxHighlighting = true;
+
+            #interactiveShellInit = ''
+            #  ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE="fg=8"
+            #'';
+          };
+
+        };
       };
+    in
+    {
+      # Build darwin flake using:
+      # $ darwin-rebuild build --flake .#Bryans-MacBook-Pro
+      darwinConfigurations."Bryans-MacBook-Pro" = nix-darwin.lib.darwinSystem {
+        modules = [
 
-      programs.zsh = 
-      {
-        enable = true;
+          configuration
 
-        enableAutosuggestions = true;
-        enableSyntaxHighlighting = true;
+          nix-index-database.darwinModules.nix-index
+          {
+            programs.nix-index-database.comma.enable = true;
+          }
 
-        #interactiveShellInit = ''
-        #  ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE="fg=8"
-        #'';
+          nix-homebrew.darwinModules.nix-homebrew
+          {
+            system.primaryUser = "bryan";
+            nix-homebrew = {
+              enable = true;
+              enableRosetta = true;
+              user = "bryan";
+            };
+          }
+
+        ];
       };
-  };
-  in
-  {
-    # Build darwin flake using:
-    # $ darwin-rebuild build --flake .#Bryans-MacBook-Pro
-    darwinConfigurations."Bryans-MacBook-Pro" = nix-darwin.lib.darwinSystem {
-      modules = 
-	    [
-	      configuration
-	      nix-homebrew.darwinModules.nix-homebrew
-	      {
-	        system.primaryUser = "bryan";
-	        nix-homebrew = {
-	          enable = true;
-	          enableRosetta = true;
-	          user = "bryan";  
-	        };
-	      } 
-	    ];
     };
-  };
 }
